@@ -5,6 +5,25 @@ egy .zip-be csomagolt fájlból állt, teljes build-rendszer nélkül. Ez a
 verzió az első, ami tényleges, lefordítható Android Studio projektként van
 strukturálva.
 
+## [2.3.0]
+
+### Javítva
+- **A kalibráció összeomlott (kezdőképernyőre lépett).** Ok: a gyorsulásmérőt
+  `SENSOR_DELAY_FASTEST` sebességgel kértem, ami Android 12-től
+  `HIGH_SAMPLING_RATE_SENSORS` engedély nélkül `SecurityException`-t dob.
+  Most 200 Hz-et kér, és minden hiba kiírva, nem összeomlásként jelenik meg.
+- **Állandó mód**: eddig 300ms-enként újraindított rezgés volt (minden új
+  `vibrate()` megszakítja az előzőt - rések és gyenge indulás). Most egyetlen,
+  natívan ismétlődő, szünet nélküli maximális rezgés.
+- **A rezgés-felhasználási osztályok nem változtattak semmit**: a kalibráció
+  most minden osztályt (ébresztő, **csengés** - új -, értesítés, média, érintés,
+  kisegítő, nincs megadva) kétféle maximum-kéréssel (255 / alapértelmezett)
+  végigmér a gyorsulásmérővel, és a legerősebbet állítja be.
+
+### Hozzáadva
+- Összeomlás-napló: ha az app leáll, a következő indításkor a főképernyő
+  tetején kiírja a hibát (TalkBack felolvassa).
+
 ## [2.2.0]
 
 ### Javítva

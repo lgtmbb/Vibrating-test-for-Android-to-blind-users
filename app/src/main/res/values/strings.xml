@@ -50,7 +50,7 @@
     <string name="mode_dual_rhythm_short">Kettős ritmus</string>
     <string name="mode_motion_responsive_short">Mozgásra reagáló</string>
 
-    <string name="desc_consistent_button">Állandó Mód gomb. Folyamatos, szünet nélküli rezgést indít.</string>
+    <string name="desc_consistent_button">Állandó Mód gomb. Egyetlen, megszakítás nélküli, maximális erősségű rezgést indít, amíg le nem állítod (a fő erősség szerint, alapértelmezés 100%).</string>
     <string name="desc_pulsing_button">Pulzáló Mód gomb. Ritmikus, szabályos időközönként ismétlődő rezgést indít.</string>
     <string name="desc_inconsistent_button">Következetlen Mód gomb. A Beállításokban megadott hossz és szünet körül, mérsékelt mértékben véletlenszerű rezgéseket indít.</string>
     <string name="desc_vacuum_button">Vákuum Mód gomb. Fokozatosan erősödő, majd hirtelen megszakadó rezgést indít, mintha beszívás történne.</string>
@@ -162,10 +162,11 @@
     <string name="settings_section_composition">Mely primitívek szerepeljenek az összetett rezgésben</string>
     <string name="composition_description">Legalább egy primitívet ki kell választani. Ha egyik sem elérhető ezen a készüléken, vagy egy sem lett kiválasztva, az alkalmazás csendben visszaesik az egyéni hullámformára.</string>
 
+    <string name="last_crash_prefix">Az előző futás hibával állt le:</string>
     <string name="settings_section_calibration">Erősség-kalibráció (mérés)</string>
-    <string name="calibration_description">A telefon saját gyorsulásmérőjével méri, hogy az amplitúdó, illetve a kitöltési tényező tényleg érezhetően változtatja-e a rezgést, és a jobbat választja az Intenzitás-módszerhez. Tedd a telefont mozdulatlanul egy kemény felületre (asztalra), indítás után 3 másodperccel kezdődik, kb. 15 másodpercig tart.</string>
+    <string name="calibration_description">A telefon saját gyorsulásmérőjével méri, melyik rezgés-felhasználási osztály (ébresztő, csengés, értesítés, média, érintés, kisegítő) és melyik módszer ad ténylegesen erős, illetve szabályozható rezgést, és a legjobbat állítja be. Tedd a telefont mozdulatlanul egy kemény felületre (asztalra); indítás után 3 másodperccel kezdődik, kb. 30 másodpercig tart. Az eredmény szövegként megjelenik, és a TalkBack felolvassa.</string>
     <string name="calibration_button">Kalibráció indítása</string>
-    <string name="calibration_prepare">Tedd le a telefont mozdulatlanul egy kemény felületre. 3 másodperc múlva indul a mérés.</string>
+    <string name="calibration_prepare">Tedd le a telefont mozdulatlanul egy kemény felületre. 3 másodperc múlva indul a mérés, kb. 30 másodpercig tart.</string>
     <string name="calibration_running">Mérés folyamatban, ne mozdítsd a telefont.</string>
     <string name="settings_section_intensity_method">Intenzitás-módszer</string>
     <string name="intensity_method_description">Hogyan valósuljon meg a "gyengébb / erősebb" rezgés. Automatikus: amplitúdót kér, ha a hardver jelzi a támogatását, különben a kitöltési tényezőt (az on/off arányt) modulálja. Amplitúdó kényszerítve: mindig amplitúdót kér - akkor is, ha a készülék azt jelzi, hogy nem támogatja (egyes gyártók eszközei rosszul jelentik). Kitöltési tényező: mindig az on/off arányt modulálja, ami minden hardveren érezhető, mert nem az amplitúdó-támogatásra épül. Ha egy telefonon nem változik az erősség, próbáld ezt a kettőt.</string>
@@ -176,6 +177,7 @@
     <string name="settings_section_usage">Rezgés felhasználási osztálya</string>
     <string name="usage_description">Az Android a rendszer-szintű Rezgés erőssége beállítások (hívás, értesítés, érintés, média) szerint skálázza az alkalmazások rezgését, és a háttérből induló rezgést csak figyelemfelkeltő osztállyal engedi. Ha a telefonon az adott kategória gyengére van állítva, az az app amplitúdó-különbségeit összenyomja. Ha az erősség nem változik, próbálj másik osztályt, és ellenőrizd a telefon Rezgés erőssége beállításait.</string>
     <string name="usage_alarm">Ébresztő (alapértelmezett, háttérben is megbízható)</string>
+    <string name="usage_ringtone">Csengés / hívás</string>
     <string name="usage_accessibility">Kisegítő lehetőségek</string>
     <string name="usage_notification">Értesítés</string>
     <string name="usage_touch">Érintés-visszajelzés</string>

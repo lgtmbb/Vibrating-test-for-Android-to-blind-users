@@ -304,10 +304,15 @@ class VibrationService : Service() {
     // az előző vége előtt indul, hogy az átfedés (és így a folytonosság
     // érzete) a hossztól függetlenül megmaradjon.
     private suspend fun CoroutineScope.runConsistent() {
+        // Valódi, szünet nélküli rezgés: EGYETLEN, a rendszer által natívan
+        // ismételt hullámforma (repeat=0). Az előző megvalósítás 300ms-
+        // enként újraindította a rezgést (vibrate() hívások sorozata), de
+        // minden új hívás megszakítja az előzőt, és a motor újraindulása
+        // (különösen Samsung-eszközökön) hallható/érezhető réseket és
+        // gyengébb indulást ad.
+        vibrateWaveform(longArrayOf(60_000L), intArrayOf(255), repeat = 0)
         while (isActive) {
-            val duration = settings.durationMs
-            vibratePulse(duration, settings.effectiveAmplitude())
-            delay((duration - 100).coerceAtLeast(50))
+            delay(500)
         }
     }
 
@@ -1072,7 +1077,7 @@ class VibrationService : Service() {
             // A fő erősség központi érvényesítése minden hullámformán.
             val scaledAmps = IntArray(amplitudes.size) { if (amplitudes[it] <= 0) 0 else scaleAmp(amplitudes[it]) }
             if (!amplitudeMode) {
-                val (t, a) = emulateDutyCycle(timings, scaledAmps)
+                val (t, a) = emulateDutyCycle(timings, IntArray(scaledAmps.size) { if (scaledAmps[it] == VibrationEffect.DEFAULT_AMPLITUDE) 255 else scaledAmps[it] })
                 play(VibrationEffect.createWaveform(t, a, repeat))
             } else {
                 play(VibrationEffect.createWaveform(timings, scaledAmps, repeat))
@@ -1118,6 +1123,11 @@ class VibrationService : Service() {
     /** A fő erősséggel skálázott amplitúdó (1-255). DEFAULT_AMPLITUDE = 255-nek számít. */
     private fun scaleAmp(amplitude: Int): Int {
         val base = if (amplitude == VibrationEffect.DEFAULT_AMPLITUDE) 255 else amplitude
+        // A kalibráció által választott "maximum-kérés": egyes eszközökön a
+        // DEFAULT_AMPLITUDE erősebb, mint az explicit 255.
+        if (settings.masterIntensityPercent >= 100 && base >= 250 && settings.useDefaultAmplitudeAtMax) {
+            return VibrationEffect.DEFAULT_AMPLITUDE
+        }
         return (base * masterScale()).toInt().coerceIn(1, 255)
     }
 
@@ -1157,7 +1167,7 @@ class VibrationService : Service() {
     private fun vibrateOneShot(durationMs: Long, amplitude: Int = VibrationEffect.DEFAULT_AMPLITUDE) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val scaled = scaleAmp(amplitude)
-            if (!amplitudeMode && scaled < 250) {
+            if (!amplitudeMode && scaled != VibrationEffect.DEFAULT_AMPLITUDE && scaled < 250) {
                 val (t, a) = emulateDutyCycle(longArrayOf(durationMs), intArrayOf(scaled))
                 play(VibrationEffect.createWaveform(t, a, -1))
             } else {

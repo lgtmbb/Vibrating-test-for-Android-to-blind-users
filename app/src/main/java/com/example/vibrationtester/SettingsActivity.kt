@@ -218,16 +218,27 @@ class SettingsActivity : AppCompatActivity() {
     private fun populateCalibrationSection() {
         btnCalibrate.setOnClickListener {
             btnCalibrate.isEnabled = false
-            startService(Intent(this, VibrationService::class.java).apply { action = VibrationService.ACTION_STOP })
+            try {
+                startService(Intent(this, VibrationService::class.java).apply { action = VibrationService.ACTION_STOP })
+            } catch (ignored: Throwable) {
+            }
             lblCalibrationResult.text = getString(R.string.calibration_prepare)
             uiScope.launch {
-                delay(3000)
-                lblCalibrationResult.text = getString(R.string.calibration_running)
-                val result = IntensityCalibrator(this@SettingsActivity, vibrator, settings.vibrationUsage).run()
-                result.chosen?.let { settings.intensityMethod = it }
-                lblCalibrationResult.text = result.report
-                populateIntensityMethodSection()
-                btnCalibrate.isEnabled = true
+                try {
+                    delay(3000)
+                    lblCalibrationResult.text = getString(R.string.calibration_running)
+                    val result = IntensityCalibrator(this@SettingsActivity, vibrator).run()
+                    result.usage?.let { settings.vibrationUsage = it }
+                    result.defaultStyle?.let { settings.useDefaultAmplitudeAtMax = it }
+                    result.method?.let { settings.intensityMethod = it }
+                    lblCalibrationResult.text = result.report
+                    populateIntensityMethodSection()
+                    populateUsageSection()
+                } catch (e: Throwable) {
+                    lblCalibrationResult.text = "A kalibráció hibára futott (${e.javaClass.simpleName}: ${e.message})."
+                } finally {
+                    btnCalibrate.isEnabled = true
+                }
             }
         }
     }
@@ -425,6 +436,7 @@ class SettingsActivity : AppCompatActivity() {
         radioVibrationUsage.check(
             when (settings.vibrationUsage) {
                 VibrationSettings.VibrationUsage.ALARM -> R.id.radioUsageAlarm
+                VibrationSettings.VibrationUsage.RINGTONE -> R.id.radioUsageRingtone
                 VibrationSettings.VibrationUsage.ACCESSIBILITY -> R.id.radioUsageAccessibility
                 VibrationSettings.VibrationUsage.NOTIFICATION -> R.id.radioUsageNotification
                 VibrationSettings.VibrationUsage.TOUCH -> R.id.radioUsageTouch
@@ -434,6 +446,7 @@ class SettingsActivity : AppCompatActivity() {
         )
         radioVibrationUsage.setOnCheckedChangeListener { _, checkedId ->
             settings.vibrationUsage = when (checkedId) {
+                R.id.radioUsageRingtone -> VibrationSettings.VibrationUsage.RINGTONE
                 R.id.radioUsageAccessibility -> VibrationSettings.VibrationUsage.ACCESSIBILITY
                 R.id.radioUsageNotification -> VibrationSettings.VibrationUsage.NOTIFICATION
                 R.id.radioUsageTouch -> VibrationSettings.VibrationUsage.TOUCH

@@ -29,6 +29,14 @@ class MainActivity : AppCompatActivity() {
 
         settings = VibrationSettings(this)
 
+        CrashReporter.install(this)
+        CrashReporter.consume(this)?.let { crash ->
+            findViewById<android.widget.TextView>(R.id.lblLastCrash).apply {
+                text = getString(R.string.last_crash_prefix) + " " + crash
+                visibility = android.view.View.VISIBLE
+            }
+        }
+
         val btnConsistent = findViewById<Button>(R.id.btnConsistent)
         val btnPulsing = findViewById<Button>(R.id.btnPulsing)
         val btnInconsistent = findViewById<Button>(R.id.btnInconsistent)

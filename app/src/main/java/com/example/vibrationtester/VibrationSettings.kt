@@ -34,11 +34,12 @@ class VibrationSettings(context: Context) {
      * indított rezgést csak "figyelemfelkeltő" osztállyal engedi.
      */
     enum class VibrationUsage {
-        ALARM, ACCESSIBILITY, NOTIFICATION, TOUCH, MEDIA, UNKNOWN;
+        ALARM, RINGTONE, ACCESSIBILITY, NOTIFICATION, TOUCH, MEDIA, UNKNOWN;
 
         fun toAudioAttributes(): AudioAttributes? {
             val usage = when (this) {
                 ALARM -> AudioAttributes.USAGE_ALARM
+                RINGTONE -> AudioAttributes.USAGE_NOTIFICATION_RINGTONE
                 ACCESSIBILITY -> AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
                 NOTIFICATION -> AudioAttributes.USAGE_NOTIFICATION
                 TOUCH -> AudioAttributes.USAGE_ASSISTANCE_SONIFICATION
@@ -133,6 +134,11 @@ class VibrationSettings(context: Context) {
         }
         set(value) = prefs.edit().putString(KEY_INTENSITY_METHOD, value.name).apply()
 
+    /** true = a "maximum" kérése DEFAULT_AMPLITUDE-dal történik 255 helyett (a kalibráció állítja). */
+    var useDefaultAmplitudeAtMax: Boolean
+        get() = prefs.getBoolean(KEY_DEFAULT_AT_MAX, false)
+        set(value) = prefs.edit().putBoolean(KEY_DEFAULT_AT_MAX, value).apply()
+
     var vibrationUsage: VibrationUsage
         get() = try {
             VibrationUsage.valueOf(prefs.getString(KEY_USAGE, VibrationUsage.ALARM.name) ?: VibrationUsage.ALARM.name)
@@ -170,6 +176,7 @@ class VibrationSettings(context: Context) {
         private const val KEY_PREDEFINED_EFFECT = "predefined_effect_id"
         private const val KEY_PRIMITIVES = "selected_primitives"
         private const val KEY_MASTER_INTENSITY = "master_intensity_percent"
+        private const val KEY_DEFAULT_AT_MAX = "default_amplitude_at_max"
         private const val KEY_INTENSITY_METHOD = "intensity_method"
         private const val KEY_USAGE = "vibration_usage"
         private const val KEY_WAVE_FREQUENCY = "wave_frequency_tenths_hz"

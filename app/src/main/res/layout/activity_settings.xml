@@ -246,6 +246,12 @@
                 android:text="@string/usage_alarm"
                 android:textColor="#FFFFFF" />
             <RadioButton
+                android:id="@+id/radioUsageRingtone"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/usage_ringtone"
+                android:textColor="#FFFFFF" />
+            <RadioButton
                 android:id="@+id/radioUsageAccessibility"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

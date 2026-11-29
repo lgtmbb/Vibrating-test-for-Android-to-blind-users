@@ -15,25 +15,37 @@ import kotlin.math.sqrt
 
 /**
  * Erősség-kalibráció a telefon SAJÁT gyorsulásmérőjével: a rezgés tényleges
- * fizikai hatását méri, nem azt, amit a rendszer jelent. Három erősségi
- * szintet (15%, 50%, 100%) játszik le két módszerrel (amplitúdó, kitöltési
- * tényező), mindegyik alatt méri a telefon rezgési energiáját (a három
- * tengely szórásának összegéből vett gyök), és azt a módszert választja,
- * amelyiknél az energia a szinttel valóban, mérhetően nő.
+ * fizikai hatását méri, nem azt, amit a rendszer jelent.
  *
- * Erre azért van szükség, mert egyes gyártók eszközei (a Samsung-
- * fórumokon és a libretro-fórumon is szerepelnek ilyen jelentések) az
- * alkalmazás által kért amplitúdót figyelmen kívül hagyhatják, miközben az
- * API hibátlanul fogadja el - ez kódból, mérés nélkül nem látszik.
+ * 1. fázis - ERŐSSÉG-PRÓBA: minden rezgés-felhasználási osztállyal (ébresztő,
+ *    csengés, értesítés, média, érintés, kisegítő, nincs megadva) és kétféle
+ *    "maximum" kéréssel (explicit 255 / DEFAULT_AMPLITUDE) lejátszik egy
+ *    folyamatos rezgést, és méri a telefon rezgési energiáját. A
+ *    legerősebbet választja. Ez azért kell, mert a rendszer a felhasználó
+ *    Rezgés erőssége beállításai (hívás / értesítés / rendszer / média)
+ *    szerint skálázza az app rezgését a felhasználási osztály alapján, és a
+ *    Samsung-eszközök osztályonként nagyon eltérő erősséget adhatnak.
+ * 2. fázis - MÓDSZER: a győztes osztállyal három szinten (15/50/100%)
+ *    kipróbálja az amplitúdót és a kitöltési tényezőt, és azt választja,
+ *    amelyiknél az energia a szinttel mérhetően nő.
  *
- * A mérés feltétele: a telefon mozdulatlanul, kemény felületen fekszik.
+ * Minden hiba elkapott és kiírt (nem omlik össze az app). A mintavétel
+ * 200 Hz: ennél gyorsabb kérés (SENSOR_DELAY_FASTEST) Android 12-től
+ * HIGH_SAMPLING_RATE_SENSORS engedély nélkül SecurityException-t dob - ez
+ * okozta az előző verzió összeomlását.
  */
 class IntensityCalibrator(
     context: Context,
-    private val vibrator: Vibrator,
-    private val usage: VibrationSettings.VibrationUsage
+    private val vibrator: Vibrator
 ) {
-    data class Result(val chosen: VibrationSettings.IntensityMethod?, val report: String)
+    data class Result(
+        val method: VibrationSettings.IntensityMethod?,
+        val usage: VibrationSettings.VibrationUsage?,
+        val defaultStyle: Boolean?,
+        val report: String
+    )
+
+    private data class Probe(val usage: VibrationSettings.VibrationUsage, val defaultStyle: Boolean, val energy: Double)
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -60,31 +72,78 @@ class IntensityCalibrator(
     }
 
     suspend fun run(): Result = withContext(Dispatchers.Default) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            return@withContext Result(null, "Android 8.0 alatt nincs erősségszabályzás-API, a kalibráció nem értelmezhető.")
-        }
-        val sensor = accelerometer
-            ?: return@withContext Result(null, "Nincs gyorsulásmérő a készüléken, a kalibráció nem végezhető el.")
-
-        sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_FASTEST)
         try {
-            delay(300)
-            val baseline = measure(0L, 500L)
-            val levels = listOf(0.15f, 0.5f, 1.0f)
-            val amp = levels.map { playAndMeasure(amplitudeEffect(it)) }
-            val duty = levels.map { playAndMeasure(dutyEffect(it)) }
-            decide(baseline, amp, duty)
+            runInternal()
+        } catch (e: Throwable) {
+            Result(null, null, null, "A kalibráció hibára futott (${e.javaClass.simpleName}: ${e.message}). Az app nem omlott össze; a beállítások változatlanok.")
         } finally {
-            sensorManager.unregisterListener(listener)
-            vibrator.cancel()
+            try { sensorManager.unregisterListener(listener) } catch (ignored: Throwable) {}
+            try { vibrator.cancel() } catch (ignored: Throwable) {}
         }
     }
 
-    private suspend fun playAndMeasure(effect: VibrationEffect): Double {
-        play(effect)
-        val e = measure(250L, 500L)
+    private suspend fun runInternal(): Result {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return Result(null, null, null, "Android 8.0 alatt nincs erősségszabályzás-API, a kalibráció nem értelmezhető.")
+        }
+        val sensor = accelerometer
+            ?: return Result(null, null, null, "Nincs gyorsulásmérő a készüléken, a kalibráció nem végezhető el.")
+
+        try {
+            sensorManager.registerListener(listener, sensor, 5000) // 200 Hz
+        } catch (e: SecurityException) {
+            sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+        }
+
+        delay(300)
+        val baseline = measure(0L, 500L)
+
+        // 1. fázis: felhasználási osztály x maximum-kérés
+        val probes = ArrayList<Probe>()
+        for (usage in VibrationSettings.VibrationUsage.values()) {
+            for (defaultStyle in listOf(false, true)) {
+                val amp = if (defaultStyle) VibrationEffect.DEFAULT_AMPLITUDE else 255
+                val e = playAndMeasure(VibrationEffect.createOneShot(700L, amp), usage, 200L, 400L)
+                probes.add(Probe(usage, defaultStyle, e))
+            }
+        }
+        val best = probes.maxByOrNull { it.energy }!!
+        val sb = StringBuilder()
+        sb.append("Alapzaj: ${f(baseline)}. Erősség-próba (rezgési energia, nagyobb = erősebb):\n")
+        for (p in probes.sortedByDescending { it.energy }) {
+            sb.append("${usageName(p.usage)}, ${if (p.defaultStyle) "alapértelmezett amplitúdó" else "255-ös amplitúdó"}: ${f(p.energy)}\n")
+        }
+        if (best.energy <= baseline * 1.5 + 0.01) {
+            sb.append("A rezgés nem volt mérhető: a telefon feküdjön mozdulatlanul, kemény felületen, és ne legyen kikapcsolva a rezgés a rendszerben.")
+            return Result(null, null, null, sb.toString())
+        }
+        sb.append("Legerősebb: ${usageName(best.usage)}, ${if (best.defaultStyle) "alapértelmezett amplitúdó" else "255-ös amplitúdó"} - ezt állítottam be.\n")
+
+        // 2. fázis: módszer (amplitúdó vs kitöltési tényező) a győztes osztállyal
+        val levels = listOf(0.15f, 0.5f, 1.0f)
+        val amp = levels.map { playAndMeasure(amplitudeEffect(it), best.usage, 250L, 500L) }
+        val duty = levels.map { playAndMeasure(dutyEffect(it), best.usage, 250L, 500L) }
+        val a = score(amp, baseline)
+        val d = score(duty, baseline)
+        sb.append("Szintek (15/50/100%): amplitúdó ${fmt(a.values)}; kitöltési tényező ${fmt(d.values)}. ")
+        val method = when {
+            a.ok && (!d.ok || a.separation >= d.separation) -> VibrationSettings.IntensityMethod.AMPLITUDE
+            d.ok -> VibrationSettings.IntensityMethod.DUTY_CYCLE
+            else -> null
+        }
+        when (method) {
+            VibrationSettings.IntensityMethod.AMPLITUDE -> sb.append("Az amplitúdó mérhetően követi a szintet, ezt választottam.")
+            VibrationSettings.IntensityMethod.DUTY_CYCLE -> sb.append("Az amplitúdó nem változtatott mérhetően, a kitöltési tényező igen, ezt választottam.")
+            else -> sb.append("Egyik módszer sem okozott mérhető szint-különbséget; a módszer beállítása változatlan.")
+        }
+        return Result(method, best.usage, best.defaultStyle, sb.toString())
+    }
+
+    private suspend fun playAndMeasure(effect: VibrationEffect, usage: VibrationSettings.VibrationUsage, startMs: Long, windowMs: Long): Double {
+        play(effect, usage)
+        val e = measure(startMs, windowMs)
         vibrator.cancel()
-        delay(500)
+        delay(450)
         return e
     }
 
@@ -113,7 +172,7 @@ class IntensityCalibrator(
     }
 
     @Suppress("DEPRECATION")
-    private fun play(effect: VibrationEffect) {
+    private fun play(effect: VibrationEffect, usage: VibrationSettings.VibrationUsage) {
         val attrs = usage.toAudioAttributes()
         if (attrs != null) vibrator.vibrate(effect, attrs) else vibrator.vibrate(effect)
     }
@@ -140,28 +199,16 @@ class IntensityCalibrator(
         return Score(mono && sep >= 0.3, sep, a)
     }
 
-    private fun fmt(v: List<Double>) = v.joinToString(" / ") { String.format("%.3f", it) }
+    private fun f(v: Double) = String.format("%.3f", v)
+    private fun fmt(v: List<Double>) = v.joinToString(" / ") { f(it) }
 
-    private fun decide(baseline: Double, amp: List<Double>, duty: List<Double>): Result {
-        val measurable = amp[2] > baseline * 1.5 + 0.01 || duty[2] > baseline * 1.5 + 0.01
-        val header = "Mérés (rezgési energia, 15% / 50% / 100%): alapzaj ${String.format("%.3f", baseline)}; " +
-            "amplitúdó ${fmt(score(amp, baseline).values)}; kitöltési tényező ${fmt(score(duty, baseline).values)}; " +
-            "minták száma ablakonként: $lastSampleCount. "
-        if (!measurable) {
-            return Result(
-                null,
-                header + "A rezgés nem volt mérhető: a telefon feküdjön mozdulatlanul, kemény felületen, és ne legyen a rezgés kikapcsolva a rendszerben."
-            )
-        }
-        val a = score(amp, baseline)
-        val d = score(duty, baseline)
-        return when {
-            a.ok && (!d.ok || a.separation >= d.separation) ->
-                Result(VibrationSettings.IntensityMethod.AMPLITUDE, header + "Eredmény: az amplitúdó mérhetően követi a szintet, ezt választottam.")
-            d.ok ->
-                Result(VibrationSettings.IntensityMethod.DUTY_CYCLE, header + "Eredmény: az amplitúdó nem változtatott mérhetően, a kitöltési tényező igen, ezt választottam.")
-            else ->
-                Result(null, header + "Eredmény: egyik módszer sem okozott mérhető különbséget. A rendszer Rezgés erőssége beállítása vagy a felhasználási osztály felülírhatja; próbálj másik osztályt, és ellenőrizd a telefon beállításait.")
-        }
+    private fun usageName(u: VibrationSettings.VibrationUsage) = when (u) {
+        VibrationSettings.VibrationUsage.ALARM -> "Ébresztő"
+        VibrationSettings.VibrationUsage.RINGTONE -> "Csengés / hívás"
+        VibrationSettings.VibrationUsage.ACCESSIBILITY -> "Kisegítő lehetőségek"
+        VibrationSettings.VibrationUsage.NOTIFICATION -> "Értesítés"
+        VibrationSettings.VibrationUsage.TOUCH -> "Érintés-visszajelzés"
+        VibrationSettings.VibrationUsage.MEDIA -> "Média"
+        VibrationSettings.VibrationUsage.UNKNOWN -> "Nincs megadva"
     }
 }

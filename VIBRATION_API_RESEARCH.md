@@ -421,6 +421,31 @@ Forrás: [Android haptics API reference](https://developer.android.com/develop/u
 [Samsung Developer Forum](https://forum.developer.samsung.com/t/hasamplitudecontrol-createwaveform-api/30327),
 [libretro fórum: vibrációs erősség figyelmen kívül hagyva](https://forums.libretro.com/t/haptic-feedback-vibration-strength-on-android-is-ignored/38728)
 
+## Rezgés-felhasználási osztályok és a Samsung (v2.3.0)
+
+- A `Vibrator.vibrate(VibrationEffect, AudioAttributes)` a hang-attribútum
+  felhasználási osztályát rezgés-osztályra képezi le (AOSP `VibrationAttributes`):
+  `USAGE_ALARM` -> ébresztő, `USAGE_NOTIFICATION_RINGTONE` -> csengés,
+  `USAGE_NOTIFICATION` -> értesítés, `USAGE_ASSISTANCE_SONIFICATION` -> érintés,
+  `USAGE_ASSISTANCE_ACCESSIBILITY` -> kisegítő, `USAGE_MEDIA` -> média.
+  A csengés osztály korábban hiányzott az appból.
+- Az AOSP-dokumentáció szerint a háttérben futó app csak csengés, értesítés vagy
+  ébresztő osztállyal rezeghet; a rendszer a felhasználó osztályonkénti Rezgés
+  erőssége beállításai szerint skálázza a rezgést.
+- Samsung S25-ön a felhasználói beszámolók szerint a rezgés általában gyenge, az
+  ébresztő óra rezgése viszont erős; a Samsung külön csúszkákat ad hívásra,
+  értesítésre, rendszerre és médiára. Hogy az S25 melyik osztályra mekkora erősséget
+  ad, az dokumentációból nem olvasható ki, ezért az app **méri** (gyorsulásmérő).
+- `SENSOR_DELAY_FASTEST` kérése Android 12-től (targetSdk 31+) engedély nélkül
+  `SecurityException`; 200 Hz (5000 us) engedély nélkül is kérhető.
+- A `vibrate()` minden hívása megszakítja az éppen futó rezgést; folyamatos
+  rezgéshez egyetlen, `repeat=0`-s hullámformát kell használni.
+
+Forrás: [AOSP Vibrator.java](https://android.googlesource.com/platform/frameworks/base/+/HEAD/core/java/android/os/Vibrator.java),
+[AOSP VibrationAttributes.java](https://android.googlesource.com/platform/frameworks/base/+/master/core/java/android/os/VibrationAttributes.java),
+[Android haptics API reference](https://developer.android.com/develop/ui/views/haptics/haptics-apis),
+[Samsung Community: S25 rezgés-erősség](https://us.community.samsung.com/t5/Galaxy-S25/The-vibration-intensity-is-too-soft-after-one-UI-8-update/m-p/3530635)
+
 ## Fő hivatkozások
 
 - https://developer.android.com/reference/kotlin/android/os/VibrationEffect
