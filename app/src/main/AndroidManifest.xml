@@ -41,6 +41,12 @@
             android:label="@string/settings_title"
             android:parentActivityName=".MainActivity" />
 
+        <activity
+            android:name=".StrengthTestActivity"
+            android:exported="false"
+            android:label="Erősség-próba"
+            android:parentActivityName=".SettingsActivity" />
+
         <service
             android:name=".VibrationService"
             android:exported="false"

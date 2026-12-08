@@ -5,6 +5,22 @@ egy .zip-be csomagolt fájlból állt, teljes build-rendszer nélkül. Ez a
 verzió az első, ami tényleges, lefordítható Android Studio projektként van
 strukturálva.
 
+## [2.5.0]
+
+### Javítva
+- **Minden hosszan futó mód egyetlen, előre felépített rezgésként szól.**
+  Az Állandó mód azért lett jó, mert egyetlen, megszakítatlan hullámforma lett;
+  a többi mód lüktetésenként új `vibrate()` hívást indított, ami megszakítja az
+  előzőt, és a motor újraindulása (Samsungon) gyenge indulást és réseket ad.
+  Átalakítva: Pulzáló (natív ismétlés), Következetlen, Vákuum, Kalapács,
+  Kiszámíthatatlan, Véletlenszerű időzítés / intenzitás / mindkettő (kb. 90
+  másodperces, előre felépített darabok). A Kiszámíthatatlan módból a külön
+  effektusként szóló íz-ek (előre definiált, kompozíció, envelope) kikerültek,
+  mert megszakítanák egymást.
+- **Erősség-szabályzás**: új kézi próba az Erősség-próbában: 100% -> 50% -> 20%
+  lépcső amplitúdóval, illetve kitöltési tényezővel (20 / 40 / 80 ms periódus);
+  az utoljára megnyomott módszer és periódus lesz beállítva.
+
 ## [2.3.0]
 
 ### Javítva

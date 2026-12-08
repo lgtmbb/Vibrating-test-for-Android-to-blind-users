@@ -15,8 +15,8 @@ android {
         applicationId "com.example.vibrationtester"
         minSdk 24
         targetSdk 34
-        versionCode 14
-        versionName "2.3.0"
+        versionCode 16
+        versionName "2.5.0"
     }
 
     // KRITIKUS: enélkül minden egyes GitHub Actions futás egy vadonatúj,

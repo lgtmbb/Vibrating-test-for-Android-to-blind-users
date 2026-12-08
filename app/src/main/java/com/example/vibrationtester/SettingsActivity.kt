@@ -216,6 +216,9 @@ class SettingsActivity : AppCompatActivity() {
     // --- Erősség-kalibráció (gyorsulásmérővel) ---------------------------------
 
     private fun populateCalibrationSection() {
+        findViewById<Button>(R.id.btnStrengthTest).setOnClickListener {
+            startActivity(Intent(this, StrengthTestActivity::class.java))
+        }
         btnCalibrate.setOnClickListener {
             btnCalibrate.isEnabled = false
             try {

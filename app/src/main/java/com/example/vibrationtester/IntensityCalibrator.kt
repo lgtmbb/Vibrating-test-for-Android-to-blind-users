@@ -47,6 +47,7 @@ class IntensityCalibrator(
 
     private data class Probe(val usage: VibrationSettings.VibrationUsage, val defaultStyle: Boolean, val energy: Double)
 
+    private val appContext = context.applicationContext
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val lock = Any()
@@ -89,12 +90,14 @@ class IntensityCalibrator(
         val sensor = accelerometer
             ?: return Result(null, null, null, "Nincs gyorsulásmérő a készüléken, a kalibráció nem végezhető el.")
 
+        CrashReporter.breadcrumb(appContext, "szenzor-regisztráció (200 Hz)")
         try {
             sensorManager.registerListener(listener, sensor, 5000) // 200 Hz
         } catch (e: SecurityException) {
             sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
         }
 
+        CrashReporter.breadcrumb(appContext, "alapzaj-mérés")
         delay(300)
         val baseline = measure(0L, 500L)
 
@@ -103,6 +106,7 @@ class IntensityCalibrator(
         for (usage in VibrationSettings.VibrationUsage.values()) {
             for (defaultStyle in listOf(false, true)) {
                 val amp = if (defaultStyle) VibrationEffect.DEFAULT_AMPLITUDE else 255
+                CrashReporter.breadcrumb(appContext, "erősség-próba: ${usageName(usage)}, ${if (defaultStyle) "alapértelmezett" else "255"}")
                 val e = playAndMeasure(VibrationEffect.createOneShot(700L, amp), usage, 200L, 400L)
                 probes.add(Probe(usage, defaultStyle, e))
             }
@@ -120,6 +124,7 @@ class IntensityCalibrator(
         sb.append("Legerősebb: ${usageName(best.usage)}, ${if (best.defaultStyle) "alapértelmezett amplitúdó" else "255-ös amplitúdó"} - ezt állítottam be.\n")
 
         // 2. fázis: módszer (amplitúdó vs kitöltési tényező) a győztes osztállyal
+        CrashReporter.breadcrumb(appContext, "szint-próbák")
         val levels = listOf(0.15f, 0.5f, 1.0f)
         val amp = levels.map { playAndMeasure(amplitudeEffect(it), best.usage, 250L, 500L) }
         val duty = levels.map { playAndMeasure(dutyEffect(it), best.usage, 250L, 500L) }
@@ -136,6 +141,7 @@ class IntensityCalibrator(
             VibrationSettings.IntensityMethod.DUTY_CYCLE -> sb.append("Az amplitúdó nem változtatott mérhetően, a kitöltési tényező igen, ezt választottam.")
             else -> sb.append("Egyik módszer sem okozott mérhető szint-különbséget; a módszer beállítása változatlan.")
         }
+        CrashReporter.clearBreadcrumb(appContext)
         return Result(method, best.usage, best.defaultStyle, sb.toString())
     }
 

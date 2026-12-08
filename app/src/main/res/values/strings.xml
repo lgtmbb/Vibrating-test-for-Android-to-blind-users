@@ -162,9 +162,11 @@
     <string name="settings_section_composition">Mely primitívek szerepeljenek az összetett rezgésben</string>
     <string name="composition_description">Legalább egy primitívet ki kell választani. Ha egyik sem elérhető ezen a készüléken, vagy egy sem lett kiválasztva, az alkalmazás csendben visszaesik az egyéni hullámformára.</string>
 
+    <string name="last_step_prefix">Az előző futás hirtelen leállt, utolsó lépés:</string>
+    <string name="strength_test_button">Erősség-próba (kézi, szenzor nélkül)</string>
     <string name="last_crash_prefix">Az előző futás hibával állt le:</string>
     <string name="settings_section_calibration">Erősség-kalibráció (mérés)</string>
-    <string name="calibration_description">A telefon saját gyorsulásmérőjével méri, melyik rezgés-felhasználási osztály (ébresztő, csengés, értesítés, média, érintés, kisegítő) és melyik módszer ad ténylegesen erős, illetve szabályozható rezgést, és a legjobbat állítja be. Tedd a telefont mozdulatlanul egy kemény felületre (asztalra); indítás után 3 másodperccel kezdődik, kb. 30 másodpercig tart. Az eredmény szövegként megjelenik, és a TalkBack felolvassa.</string>
+    <string name="calibration_description">Kézi erősség-próba: minden rezgés-osztályt és maximum-kérést végig tudsz nyomni, a legutóbb megnyomott marad beállítva - ez nem használ szenzort. Automatikus kalibráció: a telefon gyorsulásmérőjével méri ugyanezt (mozdulatlan, kemény felületen, kb. 30 másodperc); ha az app közben leáll, a következő indításkor kiírja, melyik lépésnél.</string>
     <string name="calibration_button">Kalibráció indítása</string>
     <string name="calibration_prepare">Tedd le a telefont mozdulatlanul egy kemény felületre. 3 másodperc múlva indul a mérés, kb. 30 másodpercig tart.</string>
     <string name="calibration_running">Mérés folyamatban, ne mozdítsd a telefont.</string>

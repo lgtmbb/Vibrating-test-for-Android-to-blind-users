@@ -318,9 +318,19 @@ class VibrationService : Service() {
 
     // 2. Pulsing Mode: beállítható hosszúságú impulzus, beállítható szünettel.
     private suspend fun CoroutineScope.runPulsing() {
+        if (settings.vibrationType != VibrationSettings.VibrationType.CUSTOM) {
+            while (isActive) {
+                vibratePulse(settings.durationMs, 255)
+                delay(settings.pauseMs)
+            }
+            return
+        }
+        val tl = Timeline()
+        tl.add(settings.durationMs, 255)
+        tl.add(settings.pauseMs.coerceAtLeast(1L), 0)
+        playTimeline(tl, 0)
         while (isActive) {
-            vibratePulse(settings.durationMs, settings.effectiveAmplitude())
-            delay(settings.pauseMs)
+            delay(500)
         }
     }
 
@@ -328,12 +338,20 @@ class VibrationService : Service() {
     // duration/pause körül mérsékelten véletlenszerűen szór, a
     // "Kiszámíthatatlanság mértéke" (0-100%) csúszka által vezérelve.
     private suspend fun CoroutineScope.runInconsistent() {
-        while (isActive) {
+        if (settings.vibrationType != VibrationSettings.VibrationType.CUSTOM) {
+            while (isActive) {
+                val variance = settings.unpredictabilityPercent / 100.0
+                val duration = randomizedValue(settings.durationMs, variance)
+                val pause = randomizedValue(settings.pauseMs, variance)
+                vibratePulse(duration, 255)
+                delay(duration + pause)
+            }
+            return
+        }
+        runChunked { tl ->
             val variance = settings.unpredictabilityPercent / 100.0
-            val duration = randomizedValue(settings.durationMs, variance)
-            val pause = randomizedValue(settings.pauseMs, variance)
-            vibratePulse(duration, settings.effectiveAmplitude())
-            delay(duration + pause)
+            tl.add(randomizedValue(settings.durationMs, variance), 255)
+            tl.add(randomizedValue(settings.pauseMs, variance), 0)
         }
     }
 
@@ -344,13 +362,14 @@ class VibrationService : Service() {
     // definiált effektust vagy a primitíveket), mert a fokozatos erősödés a
     // lényege, amit azok nem tudnak kifejezni.
     private suspend fun CoroutineScope.runVacuum() {
+        val tl = Timeline()
+        for (amplitude in 50..255 step 51) {
+            tl.add(40L, amplitude)
+        }
+        tl.add(settings.pauseMs.coerceAtLeast(1L), 0)
+        playTimeline(tl, 0)
         while (isActive) {
-            for (amplitude in 50..255 step 51) {
-                vibrateOneShot(40, amplitude)
-                delay(40)
-            }
-            vibrator.cancel()
-            delay(settings.pauseMs)
+            delay(500)
         }
     }
 
@@ -360,165 +379,76 @@ class VibrationService : Service() {
         return (base * factor).toLong().coerceAtLeast(20L)
     }
 
-    // 5. Truly Unpredictable Mode ("Kiszámíthatatlan mód"): minden lehetséges
-    // paramétert - erősség, hossz, szünet, rezgéstípus (egyéni hullámforma /
-    // előre definiált effektus / összetett primitívek / Android 16-os
-    // envelope-effektus), sőt a lüktetések száma és BELSŐ SZERKEZETE (egy
-    // sima, folytonos impulzus vagy egy apró mikro-lüktetésekből álló,
-    // "recés" sorozat) egy-egy "eseményen" belül is - egymástól
-    // függetlenül, széles tartományban véletlenszerűsít minden ciklusban.
-    //
-    // Négy különböző ESEMÉNY-STRATÉGIA (lásd RandomStrategy) között is
-    // véletlenszerűen vált, hogy ne csak az egyes értékek, hanem a
-    // véletlenszerűség JELLEGE (ritmusa, sűrűsége) is változzon: BURST
-    // (1-3 gyors lüktetés), SPARSE (hosszú csend, majd egyetlen lüktetés),
-    // ROLLING (sok apró lüktetésből álló, folyamatos "hullám"), PAIRED (két
-    // lüktetés rövid, majd egy hosszabb szünettel). Enélkül, még ha minden
-    // ÉRTÉK véletlenszerű is, a minta "alakja" (mindig azonos ritmusú
-    // lüktetés-sorozatok) idővel felismerhetővé válna.
-    //
-    // ISMÉTLŐDÉS ELKERÜLÉSE: mind a stratégia-, mind az íz-, mind az előre
-    // definiált effektus-választás a RepeatAvoidingPicker segítségével
-    // történik, ami nem választja ki kétszer egymás után ugyanazt. Ez egy
-    // dokumentált, más területeken (játék-hang középrétegek: Unity Audio
-    // Random Container "Avoid Repeating Last" / "No Repeat" módja, RNGNeeds
-    // könyvtár "Repeat Prevention" funkciója) bevett technika, mert a
-    // matematikailag helyes, egyenletes eloszlású véletlen is "csomósnak"
-    // és ismétlődőnek tűnhet az emberi észlelésnek, még akkor is, ha
-    // statisztikailag helyes - lásd VIBRATION_API_RESEARCH.md.
-    //
-    // Fontos: az erősségszabályzás (hasAmplitudeControl) sok, főleg
-    // olcsóbb, ERM-motoros (nem LRA) készüléken a hardver szintjén
-    // egyáltalán nem létezik - ilyenkor a VibrationEffect.DEFAULT_AMPLITUDE
-    // az egyetlen lehetséges érték, és ez NEM hiba, hanem a hardver valódi
-    // korlátja (ezt a Beállítások "Eszköz képességei" szakasza is kiírja).
-    // Hogy a mód ettől függetlenül is érezhetően változatos maradjon, a
-    // mikro-lüktetés-sorozat (lásd lent) a hullámforma SZERKEZETÉT - nem az
-    // erősségét - változtatja, ami erősségszabályzás nélkül is más
-    // tapintási élményt ad, mint egy sima, folytonos impulzus.
-    //
-    // Szándékosan NEM használja a Beállításokban megadott
-    // duration/pause/unpredictability/vibrationType értékeket - azok a
-    // Következetlen módot vezérlik -, hogy a szórás mértéke ne legyen
-    // felülről korlátozva, és az agy ne tudjon idővel mintát felismerni
-    // benne. A rendelkezésre álló "ízek" közül csak azokat választja,
-    // amelyeket a VibrationCapabilities ténylegesen támogatottnak (vagy
-    // Android 10-en nem ellenőrizhetőnek) jelez az adott készüléken.
+    // 5. Kiszámíthatatlan mód: négy különböző eseményalak (BURST, SPARSE,
+    // ROLLING, PAIRED) és kétféle lüktetés (sima impulzus / mikro-lüktetés-
+    // sorozat), amelyek közt az ismétlődés-elkerülő választó (RepeatAvoidingPicker)
+    // sosem ismétel kétszer egymás után ugyanazt. Minden érték (hossz, szünet,
+    // erősség, darabszám) független, széles tartományban véletlenszerű. Az egész
+    // egyetlen, előre felépített hullámformaként szól (lásd Timeline); az előre
+    // definiált effektusok / kompozíciók / envelope külön effektusok, amik
+    // megszakítanák egymást, ezért ebben a módban nem szerepelnek.
     private suspend fun CoroutineScope.runTrulyRandom() {
-        val report = VibrationCapabilities.buildReport(vibrator)
         val hasAmplitude = amplitudeMode
-        val predefinedCandidates = report.predefinedEffects
-            .filter { it.support != VibrationCapabilities.Support.NO }
-            .map { it.id }
-        val primitiveCandidates = report.primitives
-            .filter { it.supported }
-            .map { it.id }
-        val envelopeAvailable = report.hasEnvelopeSupport
-
-        val flavors = mutableListOf(TrulyRandomFlavor.CUSTOM)
-        if (report.predefinedEffectsApiExists && predefinedCandidates.isNotEmpty()) {
-            flavors.add(TrulyRandomFlavor.PREDEFINED)
-        }
-        if (report.compositionApiExists && primitiveCandidates.isNotEmpty()) {
-            flavors.add(TrulyRandomFlavor.COMPOSITION)
-        }
-        if (envelopeAvailable) {
-            flavors.add(TrulyRandomFlavor.ENVELOPE)
-        }
-
-        // Az utolsó 1 választást kizárva választ mindegyik picker - ennyi
-        // egy 4 elem körüli listánál (stratégiák, ízek) már érzékelhetően
-        // csökkenti az "egymás utáni ismétlődés" érzetét, anélkül hogy
-        // hosszabb, mesterkéltebb ciklikusságot vinne be.
         val strategyPicker = RepeatAvoidingPicker(RandomStrategy.entries.toList(), historySize = 1)
-        val flavorPicker = RepeatAvoidingPicker(flavors, historySize = 1)
-        val predefinedPicker = if (predefinedCandidates.isNotEmpty()) {
-            RepeatAvoidingPicker(predefinedCandidates, historySize = 1)
-        } else {
-            null
-        }
-
-        while (isActive) {
+        val kindPicker = RepeatAvoidingPicker(PulseKind.entries.toList(), historySize = 1)
+        runChunked { tl ->
             when (strategyPicker.pick()) {
                 RandomStrategy.BURST -> {
-                    // 1-3 gyors lüktetés, apró résekkel, majd közepes szünet.
-                    val burstSize = Random.nextInt(1, 4)
-                    for (index in 0 until burstSize) {
-                        delay(playOnePulse(flavorPicker, predefinedPicker, primitiveCandidates, hasAmplitude))
-                        if (index < burstSize - 1) {
-                            delay(Random.nextLong(10L, 150L))
-                        }
+                    val n = Random.nextInt(1, 4)
+                    for (i in 0 until n) {
+                        addRandomPulse(tl, kindPicker.pick(), hasAmplitude)
+                        if (i < n - 1) tl.add(Random.nextLong(10L, 150L), 0)
                     }
-                    delay(Random.nextLong(50L, 1500L))
+                    tl.add(Random.nextLong(50L, 1500L), 0)
                 }
                 RandomStrategy.SPARSE -> {
-                    // Hosszú csend, majd egyetlen, "meglepetésszerű" lüktetés.
-                    delay(Random.nextLong(1500L, 5000L))
-                    delay(playOnePulse(flavorPicker, predefinedPicker, primitiveCandidates, hasAmplitude))
+                    tl.add(Random.nextLong(1500L, 5000L), 0)
+                    addRandomPulse(tl, kindPicker.pick(), hasAmplitude)
                 }
                 RandomStrategy.ROLLING -> {
-                    // Sok apró lüktetésből álló, majdnem folyamatos "hullám".
-                    val waveCount = Random.nextInt(4, 10)
-                    repeat(waveCount) {
-                        delay(playOnePulse(flavorPicker, predefinedPicker, primitiveCandidates, hasAmplitude))
-                        delay(Random.nextLong(5L, 40L))
+                    val n = Random.nextInt(4, 10)
+                    for (i in 0 until n) {
+                        addRandomPulse(tl, kindPicker.pick(), hasAmplitude)
+                        tl.add(Random.nextLong(5L, 40L), 0)
                     }
-                    delay(Random.nextLong(200L, 2000L))
+                    tl.add(Random.nextLong(200L, 2000L), 0)
                 }
                 RandomStrategy.PAIRED -> {
-                    // Két lüktetés rövid réssel ("kop-kop"), majd hosszabb szünet.
-                    delay(playOnePulse(flavorPicker, predefinedPicker, primitiveCandidates, hasAmplitude))
-                    delay(Random.nextLong(60L, 300L))
-                    delay(playOnePulse(flavorPicker, predefinedPicker, primitiveCandidates, hasAmplitude))
-                    delay(Random.nextLong(300L, 3000L))
+                    addRandomPulse(tl, kindPicker.pick(), hasAmplitude)
+                    tl.add(Random.nextLong(60L, 300L), 0)
+                    addRandomPulse(tl, kindPicker.pick(), hasAmplitude)
+                    tl.add(Random.nextLong(300L, 3000L), 0)
                 }
             }
         }
     }
 
-    private enum class TrulyRandomFlavor { CUSTOM, PREDEFINED, COMPOSITION, ENVELOPE }
+    private enum class PulseKind { SMOOTH, TRAIN }
 
-    // 6. Kalapács mód ("Hammer Mode"): a lehető legerősebb rezgés,
-    // folyamatosan, de nagyon apró szünetekkel megszakítva - mint amikor
-    // valaki ismételten lesújt egy kalapáccsal. Szándékosan NEM
-    // véletlenszerűsíti az erősséget (ellentétben a Kiszámíthatatlan
-    // móddal, aminek pont az volt a lényege) - itt az erősség mindig a
-    // lehető legnagyobb, csak az "ütések" apró időzítése kap enyhe,
-    // emberi jellegű ingadozást, hogy ne érződjön robotikusan
-    // egyenletesnek.
-    //
-    // Amikor elérhető és a készülék jelzi a támogatását, az
-    // EFFECT_HEAVY_CLICK előre definiált effektust használja: ezt kifejezetten
-    // erős, hirtelen "ütés" érzetre tervezték, és gyakran a gyártó hangolja
-    // az adott hardverre - hitelesebb "csattanást" ad, mint egy generikus,
-    // egyenletes erősségű impulzus. Ha nem támogatott, egy maximális
-    // erősségű, rövid impulzusra esik vissza.
-    //
-    // A 255-ös (legnagyobb) erősség biztonságosan kérhető erősségszabályzás
-    // NÉLKÜLI hardveren is: a hivatalos Android dokumentáció szerint minden
-    // nem nulla erősségérték automatikusan 100%-ra kerekítődik olyan
-    // eszközön, ami nem támogatja a finomabb szabályozást - tehát itt,
-    // ellentétben a többi móddal, nem kell előtte hasAmplitudeControl()-t
-    // ellenőrizni (lásd VIBRATION_API_RESEARCH.md).
+    private fun addRandomPulse(tl: Timeline, kind: PulseKind, hasAmplitude: Boolean) {
+        when (kind) {
+            PulseKind.SMOOTH ->
+                tl.add(Random.nextLong(20L, 1500L), if (hasAmplitude) Random.nextInt(1, 256) else 255)
+            PulseKind.TRAIN -> {
+                val n = Random.nextInt(2, 7)
+                for (i in 0 until n) {
+                    tl.add(Random.nextLong(15L, 120L), if (hasAmplitude) Random.nextInt(1, 256) else 255)
+                    tl.add(Random.nextLong(10L, 100L), 0)
+                }
+            }
+        }
+    }
+
+
+    // 6. Kalapács mód ("Hammer Mode"): a lehető legerősebb rezgés, folyamatosan,
+    // de nagyon apró szünetekkel megszakítva - mint amikor valaki ismételten
+    // lesújt egy kalapáccsal. Egyetlen, előre felépített hullámformaként szól
+    // (lásd Timeline), 255-ös amplitúdóval; csak az "ütések" apró időzítése
+    // kap enyhe, emberi jellegű ingadozást. Az erősség nem véletlenszerű.
     private suspend fun CoroutineScope.runHammer() {
-        val report = VibrationCapabilities.buildReport(vibrator)
-        val useHeavyClick = report.predefinedEffectsApiExists &&
-            report.predefinedEffects.any {
-                it.id == VibrationEffect.EFFECT_HEAVY_CLICK && it.support != VibrationCapabilities.Support.NO
-            }
-
-        while (isActive) {
-            if (useHeavyClick) {
-                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
-                delay(Random.nextLong(70L, 100L))
-            } else {
-                val duration = Random.nextLong(120L, 180L)
-                vibrateOneShot(duration, 255)
-                delay(duration)
-            }
-            // Nagyon apró szünet a következő "ütés" előtt - ez adja a
-            // "megszakított folyamatosság", kalapácsütés-szerű érzetet.
-            delay(Random.nextLong(25L, 60L))
+        runChunked { tl ->
+            tl.add(Random.nextLong(120L, 180L), 255)
+            tl.add(Random.nextLong(25L, 60L), 0)
         }
     }
 
@@ -691,11 +621,9 @@ class VibrationService : Service() {
     // követ felismerhető, ismétlődő mintát.
     private suspend fun CoroutineScope.runRandomTiming() {
         val pulseMs = settings.durationMs
-        val amplitude = settings.effectiveAmplitude()
-        while (isActive) {
-            vibrateOneShot(pulseMs, amplitude)
-            delay(pulseMs)
-            delay(Random.nextLong(100L, 3000L))
+        runChunked { tl ->
+            tl.add(pulseMs, 255)
+            tl.add(Random.nextLong(100L, 3000L), 0)
         }
     }
 
@@ -706,19 +634,15 @@ class VibrationService : Service() {
     private suspend fun CoroutineScope.runRandomIntensity() {
         val hasAmplitude = amplitudeMode
         val segmentMs = 150L
-        while (isActive) {
+        runChunked { tl ->
             if (hasAmplitude) {
-                vibrateOneShot(segmentMs, Random.nextInt(1, 256))
-                delay(segmentMs)
+                tl.add(segmentMs, Random.nextInt(1, 256))
             } else {
-                // Erősségszabályzás nélkül az on/off arányt (duty cycle-t)
-                // moduláljuk véletlenszerűen szegmensenként - ez közelíti a
-                // "folyamatosan aktív, de ingadozó erősségű" benyomást a
-                // lehető legjobban ezen a hardveren.
+                // Erősségszabályzás nélkül az on/off arányt moduláljuk.
                 val intensity = Random.nextDouble(0.1, 1.0)
                 val onMs = (segmentMs * intensity).toLong().coerceIn(15L, segmentMs - 5L)
-                vibrateOneShot(onMs, 255)
-                delay(segmentMs)
+                tl.add(onMs, 255)
+                tl.add(segmentMs - onMs, 0)
             }
         }
     }
@@ -731,12 +655,9 @@ class VibrationService : Service() {
     // erre a két tengelyre (időzítés + erősség) szűkítve.
     private suspend fun CoroutineScope.runRandomTimingAndIntensity() {
         val hasAmplitude = amplitudeMode
-        while (isActive) {
-            val duration = Random.nextLong(50L, 1200L)
-            val amplitude = if (hasAmplitude) Random.nextInt(1, 256) else VibrationEffect.DEFAULT_AMPLITUDE
-            vibrateOneShot(duration, amplitude)
-            delay(duration)
-            delay(Random.nextLong(100L, 3000L))
+        runChunked { tl ->
+            tl.add(Random.nextLong(50L, 1200L), if (hasAmplitude) Random.nextInt(1, 256) else 255)
+            tl.add(Random.nextLong(100L, 3000L), 0)
         }
     }
 
@@ -974,87 +895,6 @@ class VibrationService : Service() {
     // runTrulyRandom elején lévő magyarázatot.
     private enum class RandomStrategy { BURST, SPARSE, ROLLING, PAIRED }
 
-    /**
-     * Lejátszik egy lüktetést a flavorPicker által választott íz szerint, és
-     * visszaadja a becsült időtartamát (ennyit kell a hívónak delay()-elnie,
-     * mielőtt a következő lépés jönne).
-     */
-    private fun playOnePulse(
-        flavorPicker: RepeatAvoidingPicker<TrulyRandomFlavor>,
-        predefinedPicker: RepeatAvoidingPicker<Int>?,
-        primitiveCandidates: List<Int>,
-        hasAmplitude: Boolean
-    ): Long {
-        return when (flavorPicker.pick()) {
-            TrulyRandomFlavor.CUSTOM -> {
-                if (Random.nextBoolean()) {
-                    // Sima, folytonos impulzus.
-                    val duration = Random.nextLong(20L, 1500L)
-                    val amplitude = if (hasAmplitude) Random.nextInt(1, 256) else VibrationEffect.DEFAULT_AMPLITUDE
-                    vibrateOneShot(duration, amplitude)
-                    duration
-                } else {
-                    // Mikro-lüktetés-sorozat: a hullámforma SZERKEZETÉT teszi
-                    // véletlenszerűvé (hány rövid be/ki szakaszból áll, milyen
-                    // hosszúak) - ez erősségszabályzás NÉLKÜL is más tapintási
-                    // benyomást kelt, mint egy sima impulzus.
-                    val segmentCount = Random.nextInt(2, 7)
-                    val timings = LongArray(segmentCount * 2)
-                    val amplitudes = IntArray(segmentCount * 2)
-                    var total = 0L
-                    for (i in 0 until segmentCount) {
-                        val onMs = Random.nextLong(15L, 120L)
-                        val offMs = Random.nextLong(10L, 100L)
-                        timings[i * 2] = onMs
-                        timings[i * 2 + 1] = offMs
-                        amplitudes[i * 2] = if (hasAmplitude) Random.nextInt(1, 256) else 255
-                        amplitudes[i * 2 + 1] = 0
-                        total += onMs + offMs
-                    }
-                    vibrateWaveform(timings, amplitudes)
-                    total
-                }
-            }
-            TrulyRandomFlavor.PREDEFINED -> {
-                val effectId = predefinedPicker!!.pick()
-                play(VibrationEffect.createPredefined(effectId))
-                Random.nextLong(60L, 400L)
-            }
-            TrulyRandomFlavor.COMPOSITION -> {
-                val count = Random.nextInt(1, primitiveCandidates.size.coerceAtMost(3) + 1)
-                val chosen = primitiveCandidates.shuffled().take(count)
-                val composition = VibrationEffect.startComposition()
-                chosen.forEachIndexed { i, primitiveId ->
-                    val scale = (Random.nextDouble(0.3, 1.0).toFloat() * masterScale()).coerceIn(0.01f, 1f)
-                    val primitiveDelay = if (i == 0) 0 else Random.nextInt(0, 80)
-                    composition.addPrimitive(primitiveId, scale, primitiveDelay)
-                }
-                play(composition.compose())
-                Random.nextLong(80L, 400L)
-            }
-            TrulyRandomFlavor.ENVELOPE -> {
-                // Android 16 (API 36): PWLE-alapú, folytonosan változó
-                // intenzitású/élességű hullámforma - 1-2 köztes, véletlenszerű
-                // vezérlőpont, majd a kötelező, nullára visszatérő záró pont.
-                val builder = VibrationEffect.BasicEnvelopeBuilder()
-                var total = 0L
-                val pointCount = Random.nextInt(1, 3)
-                repeat(pointCount) {
-                    val intensity = (Random.nextDouble(0.15, 1.0).toFloat() * masterScale()).coerceIn(0.01f, 1f)
-                    val sharpness = Random.nextDouble(0.0, 1.0).toFloat()
-                    val pointDuration = Random.nextLong(40L, 220L)
-                    builder.addControlPoint(intensity, sharpness, pointDuration)
-                    total += pointDuration
-                }
-                val closingSharpness = Random.nextDouble(0.0, 1.0).toFloat()
-                val closingDuration = Random.nextLong(40L, 150L)
-                builder.addControlPoint(0f, closingSharpness, closingDuration)
-                total += closingDuration
-                play(builder.build())
-                total
-            }
-        }
-    }
 
     // Minden VibrationEffect-et ezen keresztül játszunk le, hogy a
     // Beállításokban választott "felhasználási osztály" (AudioAttributes
@@ -1118,6 +958,41 @@ class VibrationService : Service() {
         }
     }
 
+    // --- Egyetlen, előre felépített rezgés (Timeline) ---------------------------
+    //
+    // MINDEN hosszan futó mód egyetlen, előre felépített hullámformaként szól,
+    // nem lüktetésenkénti vibrate() hívások sorozataként. Minden új vibrate()
+    // hívás megszakítja az előzőt, és a motor újraindulása (különösen Samsung-
+    // eszközökön) gyenge indulást és réseket ad - ez volt az Állandó mód hibája,
+    // és az egyetlen, megszakítatlan hullámformával lett jó. A véletlenszerű
+    // módok kb. 90 másodperces darabokat építenek előre, és csak a darabok
+    // határán építenek újat.
+    private class Timeline {
+        val t = ArrayList<Long>()
+        val a = ArrayList<Int>()
+        var total = 0L
+        fun add(durationMs: Long, amplitude: Int) {
+            if (durationMs <= 0L) return
+            t.add(durationMs)
+            a.add(amplitude)
+            total += durationMs
+        }
+    }
+
+    private fun playTimeline(tl: Timeline, repeat: Int) {
+        if (tl.t.isEmpty()) return
+        vibrateWaveform(tl.t.toLongArray(), tl.a.toIntArray(), repeat)
+    }
+
+    private suspend fun CoroutineScope.runChunked(minTotalMs: Long = 90_000L, build: (Timeline) -> Unit) {
+        while (isActive) {
+            val tl = Timeline()
+            while (tl.total < minTotalMs) build(tl)
+            playTimeline(tl, -1)
+            delay((tl.total - 250L).coerceAtLeast(500L))
+        }
+    }
+
     private fun masterScale(): Float = settings.masterIntensityPercent / 100f
 
     /** A fő erősséggel skálázott amplitúdó (1-255). DEFAULT_AMPLITUDE = 255-nek számít. */
@@ -1140,7 +1015,7 @@ class VibrationService : Service() {
     private fun emulateDutyCycle(timings: LongArray, amplitudes: IntArray): Pair<LongArray, IntArray> {
         val t = ArrayList<Long>()
         val a = ArrayList<Int>()
-        val periodMs = 20L
+        val periodMs = settings.dutyPeriodMs.toLong()
         for (i in timings.indices) {
             val dur = timings[i]
             val amp = amplitudes[i]
@@ -1148,7 +1023,7 @@ class VibrationService : Service() {
                 t.add(dur); a.add(if (amp <= 0) 0 else if (amp >= 250) 255 else 255)
                 continue
             }
-            val onMs = (periodMs * amp / 255L).coerceIn(3L, periodMs - 3L)
+            val onMs = (periodMs * amp / 255L).coerceIn(4L, periodMs - 4L)
             val cycles = (dur / periodMs).toInt()
             repeat(cycles) {
                 t.add(onMs); a.add(255)

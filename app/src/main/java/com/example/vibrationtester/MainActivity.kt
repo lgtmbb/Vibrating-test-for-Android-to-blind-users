@@ -30,6 +30,17 @@ class MainActivity : AppCompatActivity() {
         settings = VibrationSettings(this)
 
         CrashReporter.install(this)
+        try {
+            val version = packageManager.getPackageInfo(packageName, 0).versionName
+            findViewById<android.widget.TextView>(R.id.lblTitle).text = getString(R.string.title_label) + " " + version
+        } catch (e: Throwable) {
+        }
+        CrashReporter.consumeBreadcrumb(this)?.let { step ->
+            findViewById<android.widget.TextView>(R.id.lblLastCrash).apply {
+                text = getString(R.string.last_step_prefix) + " " + step
+                visibility = android.view.View.VISIBLE
+            }
+        }
         CrashReporter.consume(this)?.let { crash ->
             findViewById<android.widget.TextView>(R.id.lblLastCrash).apply {
                 text = getString(R.string.last_crash_prefix) + " " + crash

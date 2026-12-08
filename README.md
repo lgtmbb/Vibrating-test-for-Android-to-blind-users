@@ -21,6 +21,13 @@ a "Kitöltési tényező" módot; majd a **Rezgés felhasználási osztályát**
 nézd meg a telefon saját Rezgés erőssége beállításait is (az Android ezzel
 skálázza az app rezgését). Részletek: `VIBRATION_API_RESEARCH.md`.
 
+## Erősség beállítása telefonon
+
+Beállítások → **Erősség-próba**: végignyomod a rezgés-osztály / amplitúdó
+gombokat, utána a lépcsős módszer-gombokat; amelyiket utoljára megnyomtad, az
+marad beállítva. A telefon Beállítások → Hangok és rezgés → Rezgés erőssége
+csúszkáit állítsd maximumra: az Android ezekkel skálázza az app rezgését.
+
 ## Mit csinál a program
 
 Tizenkilenc rezgésmintát tud lejátszani, és bármelyik leállítható a

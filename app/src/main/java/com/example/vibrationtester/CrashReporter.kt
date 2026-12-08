@@ -28,6 +28,30 @@ object CrashReporter {
         }
     }
 
+    private const val KEY_STEP = "last_step"
+
+    /** Lépés-napló: ha az app hirtelen (kivétel nélkül) leáll, a következő indításkor kiderül, melyik lépésnél. */
+    fun breadcrumb(context: Context, step: String) {
+        try {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_STEP, step).commit()
+        } catch (e: Throwable) {
+        }
+    }
+
+    fun clearBreadcrumb(context: Context) {
+        try {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_STEP).commit()
+        } catch (e: Throwable) {
+        }
+    }
+
+    fun consumeBreadcrumb(context: Context): String? {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val text = prefs.getString(KEY_STEP, null)
+        if (text != null) prefs.edit().remove(KEY_STEP).commit()
+        return text
+    }
+
     /** Visszaadja és törli az előző futás hibáját (ha volt). */
     fun consume(context: Context): String? {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

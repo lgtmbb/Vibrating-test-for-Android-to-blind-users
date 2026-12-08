@@ -126,6 +126,11 @@ class VibrationSettings(context: Context) {
         set(value) = prefs.edit()
             .putStringSet(KEY_PRIMITIVES, value.map { it.toString() }.toSet()).apply()
 
+    /** A kitöltési tényezős emuláció periódusa ms-ban (20/40/80) - a kézi próba állítja. */
+    var dutyPeriodMs: Int
+        get() = prefs.getInt(KEY_DUTY_PERIOD, 40)
+        set(value) = prefs.edit().putInt(KEY_DUTY_PERIOD, value.coerceIn(10, 200)).apply()
+
     var intensityMethod: IntensityMethod
         get() = try {
             IntensityMethod.valueOf(prefs.getString(KEY_INTENSITY_METHOD, IntensityMethod.AUTO.name) ?: IntensityMethod.AUTO.name)
@@ -177,6 +182,7 @@ class VibrationSettings(context: Context) {
         private const val KEY_PRIMITIVES = "selected_primitives"
         private const val KEY_MASTER_INTENSITY = "master_intensity_percent"
         private const val KEY_DEFAULT_AT_MAX = "default_amplitude_at_max"
+        private const val KEY_DUTY_PERIOD = "duty_period_ms"
         private const val KEY_INTENSITY_METHOD = "intensity_method"
         private const val KEY_USAGE = "vibration_usage"
         private const val KEY_WAVE_FREQUENCY = "wave_frequency_tenths_hz"
