@@ -5,6 +5,15 @@ egy .zip-be csomagolt fájlból állt, teljes build-rendszer nélkül. Ez a
 verzió az első, ami tényleges, lefordítható Android Studio projektként van
 strukturálva.
 
+## [2.6.0]
+
+### Hozzáadva
+- **Diagnosztika másolása** (Beállítások): a vágólapra másolja a telefon valódi
+  rezgés-képességeit (hasAmplitudeControl, effektusok, primitívek, envelope),
+  a rendszer "vib"/"haptic" nevű beállításainak értékeit (Samsung saját
+  kulcsaival együtt), az app beállításait, a gyorsulásmérő adatait és az utolsó
+  hibát/lépést. Hibakereséshez, eszköz nélkül.
+
 ## [2.5.0]
 
 ### Javítva

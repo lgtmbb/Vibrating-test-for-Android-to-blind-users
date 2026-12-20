@@ -52,6 +52,12 @@ object CrashReporter {
         return text
     }
 
+    fun peekCrash(context: Context): String? =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+
+    fun peekBreadcrumb(context: Context): String? =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_STEP, null)
+
     /** Visszaadja és törli az előző futás hibáját (ha volt). */
     fun consume(context: Context): String? {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

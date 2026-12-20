@@ -163,6 +163,8 @@
     <string name="composition_description">Legalább egy primitívet ki kell választani. Ha egyik sem elérhető ezen a készüléken, vagy egy sem lett kiválasztva, az alkalmazás csendben visszaesik az egyéni hullámformára.</string>
 
     <string name="last_step_prefix">Az előző futás hirtelen leállt, utolsó lépés:</string>
+    <string name="diagnostics_button">Diagnosztika másolása (hibakereséshez)</string>
+    <string name="diagnostics_done">A diagnosztika a vágólapra került. Illeszd be a beszélgetésbe.</string>
     <string name="strength_test_button">Erősség-próba (kézi, szenzor nélkül)</string>
     <string name="last_crash_prefix">Az előző futás hibával állt le:</string>
     <string name="settings_section_calibration">Erősség-kalibráció (mérés)</string>

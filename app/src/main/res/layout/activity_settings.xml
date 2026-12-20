@@ -215,6 +215,20 @@
             style="@style/SettingsDescription"
             android:text="@string/calibration_description" />
         <Button
+            android:id="@+id/btnDiagnostics"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_marginBottom="12dp"
+            android:text="@string/diagnostics_button"
+            android:backgroundTint="#333333"
+            android:textColor="#FFFFFF" />
+        <TextView
+            android:id="@+id/lblDiagnostics"
+            style="@style/SettingsDescription"
+            android:accessibilityLiveRegion="polite"
+            android:textIsSelectable="true"
+            android:layout_marginBottom="12dp" />
+        <Button
             android:id="@+id/btnStrengthTest"
             android:layout_width="match_parent"
             android:layout_height="60dp"

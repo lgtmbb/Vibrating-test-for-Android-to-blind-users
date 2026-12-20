@@ -216,6 +216,19 @@ class SettingsActivity : AppCompatActivity() {
     // --- Erősség-kalibráció (gyorsulásmérővel) ---------------------------------
 
     private fun populateCalibrationSection() {
+        findViewById<Button>(R.id.btnDiagnostics).setOnClickListener {
+            val text = try {
+                DiagnosticsReport.build(this)
+            } catch (e: Throwable) {
+                "A diagnosztika hibára futott (${e.javaClass.simpleName}: ${e.message})"
+            }
+            try {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("diagnosztika", text))
+            } catch (e: Throwable) {
+            }
+            findViewById<TextView>(R.id.lblDiagnostics).text = getString(R.string.diagnostics_done) + "\n\n" + text
+        }
         findViewById<Button>(R.id.btnStrengthTest).setOnClickListener {
             startActivity(Intent(this, StrengthTestActivity::class.java))
         }
