@@ -15,8 +15,8 @@ android {
         applicationId "com.example.vibrationtester"
         minSdk 24
         targetSdk 34
-        versionCode 17
-        versionName "2.6.0"
+        versionCode 18
+        versionName "2.6.1"
     }
 
     // KRITIKUS: enélkül minden egyes GitHub Actions futás egy vadonatúj,
@@ -30,6 +30,17 @@ android {
     // debug-aláírását egy a repóban tárolt, állandó kulccsal (app/debug.keystore),
     // így minden jövőbeli build ugyanazzal az aláírással készül, és a
     // frissítések zökkenőmentesen települnek egymásra.
+    // Minden kiadott apk fájlneve egyedi és a verziót tartalmazza
+    // (RezgesTeszto-2.6.1-debug.apk), így sosem keveredik össze egy korábban
+    // letöltött "app-debug.apk"-val - egy régebbi fájl megnyitása
+    // visszalépésnek (downgrade) számít, amit az Android "az alkalmazás nincs
+    // telepítve" hibával utasít el.
+    applicationVariants.all { variant ->
+        variant.outputs.all {
+            outputFileName = "RezgesTeszto-${variant.versionName}-${variant.buildType.name}.apk"
+        }
+    }
+
     signingConfigs {
         debug {
             storeFile file('debug.keystore')

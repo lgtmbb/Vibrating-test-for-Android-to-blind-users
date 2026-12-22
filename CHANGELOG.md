@@ -5,6 +5,16 @@ egy .zip-be csomagolt fájlból állt, teljes build-rendszer nélkül. Ez a
 verzió az első, ami tényleges, lefordítható Android Studio projektként van
 strukturálva.
 
+## [2.6.1]
+
+### Javítva
+- **"Az alkalmazás nincs telepítve" hiba elleni óvintézkedés**: az apk fájlneve
+  mostantól egyedi és a verziót tartalmazza (`RezgesTeszto-2.6.1-debug.apk`),
+  így nem keveredhet össze egy korábban letöltött `app-debug.apk`-val (egy
+  régebbi fájl megnyitása visszalépésnek számít, amit az Android ugyanezzel a
+  hibával utasít el). A kiadás leírása tartalmazza a fájlméretet és az
+  SHA-256 értéket a letöltés ellenőrzéséhez.
+
 ## [2.6.0]
 
 ### Hozzáadva
